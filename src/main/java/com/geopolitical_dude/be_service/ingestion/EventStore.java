@@ -2,10 +2,14 @@ package com.geopolitical_dude.be_service.ingestion;
 
 import java.util.List;
 
-import com.geopolitical_dude.be_service.domain.GeoEvent;
+import com.geopolitical_dude.be_service.domain.ValidatedGeoEvent;
 
 public interface EventStore {
 
-	/** Inserts new events and overwrites existing ones with the same id. Ids in {@code events} are unique. */
-	void upsertAll(List<GeoEvent> events);
+	/**
+	 * Persists validated events idempotently, ignoring duplicates by primary key or {@code event_hash}.
+	 *
+	 * @return number of rows newly inserted (excluding conflict-skipped duplicates)
+	 */
+	int saveAll(List<ValidatedGeoEvent> events);
 }

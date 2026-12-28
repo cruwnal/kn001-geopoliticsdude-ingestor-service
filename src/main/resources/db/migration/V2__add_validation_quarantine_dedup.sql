@@ -1,0 +1,34 @@
+-- Backwards-compatible migration: validation metadata, canonical dedup index, and quarantine table.
+-- Safe to run on existing public.geo_events data without dropping or altering existing rows.
+
+ALTER TABLE public.geo_events
+    ADD COLUMN IF NOT EXISTS source_url       VARCHAR(2048),
+    ADD COLUMN IF NOT EXISTS event_hash       CHAR(64),
+    ADD COLUMN IF NOT EXISTS precision_level  VARCHAR(16)
+        CHECK (precision_level IN ('SITE', 'CITY', 'REGION', 'COUNTRY', 'UNKNOWN')),
+    ADD COLUMN IF NOT EXISTS confidence_score DOUBLE PRECISION
+        CHECK (confidence_score >= 0.0 AND confidence_score <= 1.0);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_geo_events_event_hash
+    ON public.geo_events (event_hash)
+    WHERE event_hash IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS public.geo_events_quarantine (
+    id            BIGSERIAL    PRIMARY KEY,
+    source        VARCHAR(64)  NOT NULL,
+    raw_title     TEXT,
+    source_url    VARCHAR(2048),
+    reject_reason VARCHAR(32)  NOT NULL
+        CHECK (reject_reason IN (
+            'SHORT_TITLE',
+            'NOISE_KEYWORD',
+            'INVALID_COORDS',
+            'INVALID_TIMESTAMP',
+            'LOW_CONFIDENCE'
+        )),
+    raw_payload   JSONB        NOT NULL,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_geo_events_quarantine_reason_created
+    ON public.geo_events_quarantine (reject_reason, created_at DESC);
