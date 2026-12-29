@@ -36,14 +36,41 @@ class GdeltEventNormalizerTests {
 
 	@Test
 	void mapsValidRowToEvent() {
-		assertThat(normalizer.normalize(row(1, "190", "UP", "2", "-10"))).hasValueSatisfying(e -> {
+		String[] c = row(1, "190", "UP", "2", "-10");
+		c[51] = "4";
+		c[59] = "20261216170000";
+		c[60] = "https://www.reuters.com/world/europe/ukrainian-air-defense-downs-drones-over-kyiv-2026-12-16/";
+
+		assertThat(normalizer.normalize(c)).hasValueSatisfying(e -> {
 			assertThat(e.id()).isEqualTo(1);
 			assertThat(e.region()).isEqualTo(Region.EEUR);
 			assertThat(e.severity()).isEqualTo(Severity.HIGH);
 			assertThat(e.eventCode()).isEqualTo("190");
 			assertThat(e.latitude()).isEqualTo(50.45);
-			assertThat(e.sourceUrl()).isEqualTo("https://example.org/a");
+			assertThat(e.geoType()).isEqualTo(4);
+			assertThat(e.rawTimestamp()).isEqualTo("20261216170000");
+			assertThat(e.source()).isEqualTo("GDELT");
+			assertThat(e.title()).isEqualTo("ukrainian air defense downs drones over kyiv");
+			assertThat(e.sourceUrl()).isEqualTo(
+					"https://www.reuters.com/world/europe/ukrainian-air-defense-downs-drones-over-kyiv-2026-12-16/");
 		});
+	}
+
+	@Test
+	void fallsBackToStructuredTitleForOpaqueUrlsAndDoesNotPadVagueRows() {
+		String[] structured = row(2, "190", "UP", "2", "-10");
+		assertThat(normalizer.normalize(structured)).hasValueSatisfying(e -> {
+			assertThat(e.title()).isEqualTo("REBELS military force in Kyiv, Ukraine");
+			assertThat(e.rawTimestamp()).isEqualTo("20261216");
+		});
+
+		String[] vague = row(3, "010", "IR", "1", "0");
+		vague[6] = "";
+		vague[16] = "";
+		vague[52] = "Iran";
+		vague[60] = "https://example.org/12345";
+		assertThat(normalizer.normalize(vague)).hasValueSatisfying(e ->
+				assertThat(e.title()).isEqualTo("Iran"));
 	}
 
 	@Test
